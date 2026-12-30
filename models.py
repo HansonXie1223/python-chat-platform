@@ -71,6 +71,8 @@ class Message(db.Model):
         unique=True,
     )
     timestamp = db.Column(db.DateTime, nullable=False, default=datetime.now, index=True)
+    # 仅私聊消息使用：接收者读过的时间，NULL 表示未读。
+    read_at = db.Column(db.DateTime, nullable=True)
 
     sender = db.relationship(
         "User",

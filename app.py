@@ -27,9 +27,12 @@ from flask_socketio import SocketIO, emit, join_room
 from config import Config
 from database import (
     create_user,
+    ensure_read_at_column,
     get_all_users,
     get_private_messages,
     get_public_messages,
+    get_unread_counts,
+    mark_private_messages_read,
     save_message,
     verify_user,
 )
@@ -79,6 +82,7 @@ def unauthorized():
 
 with app.app_context():
     db.create_all()
+    ensure_read_at_column()
 
 
 # ---------------------------------------------------------------------------
@@ -202,6 +206,16 @@ def emit_chat_error(message):
     emit("chat_error", {"message": message})
 
 
+def unread_payload(user_id):
+    counts = get_unread_counts(user_id)
+    return {"counts": counts, "total": sum(counts.values())}
+
+
+def emit_unread_update(user_id):
+    # 发给该用户的所有连接，多个标签页的未读数保持一致。
+    socketio.emit("unread_update", unread_payload(user_id), to=user_room(user_id))
+
+
 @app.template_filter("filesize")
 def filesize_filter(size):
     return format_file_size(size)
@@ -216,8 +230,10 @@ def index():
 
     users = []
     online_ids = set()
+    unread_counts = {}
     if current_user.is_authenticated:
         online_ids = get_online_user_ids()
+        unread_counts = get_unread_counts(current_user.id)
         users = get_all_users(exclude_user_id=current_user.id)
         users.sort(key=lambda user: (0 if user.id in online_ids else 1, user.username.lower()))
 
@@ -226,6 +242,8 @@ def index():
         messages=messages,
         users=users,
         online_ids=online_ids,
+        unread_counts=unread_counts,
+        unread_total=sum(unread_counts.values()),
     )
 
 
@@ -416,6 +434,25 @@ def keepalive():
     return jsonify({"ok": True})
 
 
+@app.get("/api/unread")
+@login_required
+def api_unread():
+    return jsonify(unread_payload(current_user.id))
+
+
+@app.post("/api/private_messages/<int:user_id>/read")
+@login_required
+def api_mark_private_read(user_id):
+    if user_id == current_user.id:
+        return jsonify({"error": "不能和自己私聊。"}), 400
+    if db.session.get(User, user_id) is None:
+        return jsonify({"error": "用户不存在。"}), 404
+
+    mark_private_messages_read(current_user.id, user_id)
+    emit_unread_update(current_user.id)
+    return jsonify(unread_payload(current_user.id))
+
+
 # ---------------------------------------------------------------------------
 # 错误处理
 # ---------------------------------------------------------------------------
@@ -532,6 +569,7 @@ def handle_private_message(data):
         {**base_payload, "direction": "incoming"},
         to=user_room(receiver_id),
     )
+    emit_unread_update(receiver_id)
 
 
 @socketio.on("file_message")
@@ -602,6 +640,7 @@ def handle_file_message(data):
             {**payload, "direction": "incoming"},
             to=user_room(receiver_id),
         )
+        emit_unread_update(receiver_id)
 
 
 @socketio.on_error_default

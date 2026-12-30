@@ -14,6 +14,11 @@
             <a class="navbar-brand fw-bold" href="{{ url_for('index') }}">💬 聊天平台</a>
             <div class="d-flex align-items-center gap-2">
                 {% if current_user.is_authenticated %}
+                    {% set unread_total = unread_total|default(0) %}
+                    <span
+                        id="unreadTotalBadge"
+                        class="badge rounded-pill bg-danger unread-total {{ '' if unread_total else 'd-none' }}"
+                    >{{ unread_total }} 条未读</span>
                     <span class="navbar-text text-light">
                         你好，{{ current_user.username }}
                     </span>

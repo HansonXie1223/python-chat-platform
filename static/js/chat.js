@@ -24,6 +24,8 @@
     const publicFileInput = document.getElementById("publicFileInput");
     const userList = document.getElementById("userList");
     const refreshUsersButton = document.getElementById("refreshUsersButton");
+    const unreadTotalBadge = document.getElementById("unreadTotalBadge");
+    const baseTitle = document.title;
 
     const privateModalElement = document.getElementById("privateChatModal");
     const privateModal = (
@@ -44,6 +46,82 @@
     let pendingPrivateMessages = [];
     let privateRequestSequence = 0;
     let refreshingUsers = false;
+    let unreadCounts = normalizeUnreadCounts(window.UNREAD_COUNTS);
+
+    function normalizeUnreadCounts(counts) {
+        const result = {};
+        Object.keys(counts || {}).forEach(function (key) {
+            const count = Number(counts[key]) || 0;
+            if (/^\d+$/.test(key) && count > 0) {
+                result[key] = count;
+            }
+        });
+        return result;
+    }
+
+    function setUnreadBadge(element, count) {
+        element.textContent = count > 99 ? "99+" : String(count);
+        element.classList.toggle("d-none", count === 0);
+    }
+
+    function updateUnreadTotal() {
+        const total = Object.keys(unreadCounts).reduce(function (sum, key) {
+            return sum + unreadCounts[key];
+        }, 0);
+
+        if (unreadTotalBadge) {
+            unreadTotalBadge.textContent = total + " 条未读";
+            unreadTotalBadge.classList.toggle("d-none", total === 0);
+        }
+        document.title = total > 0 ? "(" + total + ") " + baseTitle : baseTitle;
+    }
+
+    function applyUnreadCounts(counts) {
+        unreadCounts = normalizeUnreadCounts(counts);
+        document.querySelectorAll("[data-unread-badge]").forEach(function (badge) {
+            setUnreadBadge(badge, unreadCounts[badge.dataset.unreadBadge] || 0);
+        });
+        updateUnreadTotal();
+    }
+
+    function fetchUnreadCounts() {
+        if (window.CURRENT_USER_ID === null) {
+            return;
+        }
+        fetch("/api/unread", { cache: "no-store", headers: { Accept: "application/json" } })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (body) {
+                if (body) {
+                    applyUnreadCounts(body.counts);
+                }
+            })
+            .catch(function (error) {
+                console.error("获取未读数失败:", error);
+            });
+    }
+
+    function markPeerRead(peerId) {
+        if (!peerId) {
+            return;
+        }
+        fetch("/api/private_messages/" + encodeURIComponent(peerId) + "/read", {
+            method: "POST",
+            headers: { Accept: "application/json" },
+        })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (body) {
+                if (body) {
+                    applyUnreadCounts(body.counts);
+                }
+            })
+            .catch(function (error) {
+                console.error("标记已读失败:", error);
+            });
+    }
 
     function escapeHtml(value) {
         return String(value ?? "").replace(/[&<>"']/g, function (character) {
@@ -164,6 +242,10 @@
             return;
         }
         renderPrivateMessage(data);
+        // 对话正开着且页面可见时，收到的消息立刻算已读。
+        if (String(data.sender_id) === peerId && document.visibilityState === "visible") {
+            markPeerRead(peerId);
+        }
     }
 
     function setUserPresence(userId, isOnline) {
@@ -218,6 +300,11 @@
             status.className = "status-text " + (user.online ? "text-success" : "text-muted");
             status.textContent = user.online ? "在线" : "离线";
 
+            const unread = document.createElement("span");
+            unread.className = "badge rounded-pill bg-danger unread-badge";
+            unread.dataset.unreadBadge = String(user.id);
+            setUnreadBadge(unread, unreadCounts[String(user.id)] || 0);
+
             const button = document.createElement("button");
             button.type = "button";
             button.className = "btn btn-sm btn-outline-primary ms-auto private-chat-btn";
@@ -225,7 +312,7 @@
             button.dataset.username = user.username;
             button.textContent = "私聊";
 
-            row.append(dot, name, status, button);
+            row.append(dot, name, status, unread, button);
             userList.appendChild(row);
         });
     }
@@ -274,6 +361,7 @@
             privateInput.value = "";
         }
         privateModal.show();
+        markPeerRead(peerId);
 
         fetch("/api/private_messages/" + encodeURIComponent(peerId), {
             cache: "no-store",
@@ -308,6 +396,10 @@
                 const pending = pendingPrivateMessages;
                 pendingPrivateMessages = [];
                 pending.forEach(renderPrivateMessage);
+                // 加载期间到达的消息在标记已读之后才渲染，这里补一次。
+                if (pending.length && document.visibilityState === "visible") {
+                    markPeerRead(peerId);
+                }
 
                 if (!messages.length && !pending.length) {
                     privateMessages.innerHTML =
@@ -535,6 +627,16 @@
             refreshUsers();
         }
     });
+    socket.on("unread_update", function (data) {
+        applyUnreadCounts(data && data.counts);
+        // 未读来自一个还没出现在列表里的用户时，补拉一次列表。
+        const missing = Object.keys(unreadCounts).some(function (userId) {
+            return !userList || !userList.querySelector('.user-row[data-user-id="' + userId + '"]');
+        });
+        if (missing) {
+            refreshUsers();
+        }
+    });
     socket.on("chat_error", function (data) {
         alert((data && data.message) || "操作失败，请稍后重试。");
     });
@@ -546,12 +648,25 @@
     });
     socket.on("connect", function () {
         refreshUsers();
+        fetchUnreadCounts();
+    });
+
+    document.addEventListener("visibilitychange", function () {
+        if (
+            document.visibilityState === "visible" &&
+            currentPrivatePeer &&
+            privateModalElement &&
+            privateModalElement.classList.contains("show")
+        ) {
+            markPeerRead(currentPrivatePeer.id);
+        }
     });
 
     document.addEventListener("DOMContentLoaded", function () {
         setupPublicChat();
         setupPrivateChat();
         setupKeepAlive();
+        applyUnreadCounts(unreadCounts);
         scrollToBottom(publicMessages);
     });
 })();

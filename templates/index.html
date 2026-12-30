@@ -90,6 +90,11 @@
                             <span class="status-text {{ 'text-success' if user.id in online_ids else 'text-muted' }}">
                                 {{ '在线' if user.id in online_ids else '离线' }}
                             </span>
+                            {% set unread = unread_counts.get(user.id, 0) %}
+                            <span
+                                class="badge rounded-pill bg-danger unread-badge {{ '' if unread else 'd-none' }}"
+                                data-unread-badge="{{ user.id }}"
+                            >{{ unread }}</span>
                             <button
                                 type="button"
                                 class="btn btn-sm btn-outline-primary ms-auto private-chat-btn"
@@ -109,6 +114,7 @@
                     <ul class="small text-muted mb-0 ps-3">
                         <li>公屏消息所有访问者都能看到。</li>
                         <li>私聊只有你和对方能看到，刷新页面后仍可查看历史记录。</li>
+                        <li>没看过的私聊会在用户列表里显示红色未读数。</li>
                         <li>单个文件最大 16 MB。</li>
                     </ul>
                 </div>
@@ -173,6 +179,7 @@
 {% block scripts %}
 <script>
     window.CURRENT_USER_ID = {% if current_user.is_authenticated %}{{ current_user.id }}{% else %}null{% endif %};
+    window.UNREAD_COUNTS = {{ unread_counts|tojson }};
 </script>
 <script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
 <script src="{{ url_for('static', filename='js/chat.js') }}"></script>

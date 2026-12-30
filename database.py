@@ -1,9 +1,22 @@
 from datetime import datetime
 
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, inspect, or_, text
 from sqlalchemy.exc import IntegrityError
 
 from models import Message, User, db
+
+
+def ensure_read_at_column():
+    """给旧数据库补上 messages.read_at 列（db.create_all 不会修改已存在的表）。"""
+    if "read_at" in {column["name"] for column in inspect(db.engine).get_columns("messages")}:
+        return
+
+    with db.engine.begin() as connection:
+        connection.execute(text("ALTER TABLE messages ADD COLUMN read_at DATETIME"))
+        # 升级前的历史私聊视为已读，避免老消息突然全部变成未读。
+        connection.execute(
+            text("UPDATE messages SET read_at = timestamp WHERE receiver_id IS NOT NULL")
+        )
 
 
 def create_user(username, password):
@@ -83,3 +96,29 @@ def get_private_messages(user1_id, user2_id, limit=100):
         .all()
     )
     return list(reversed(rows))
+
+
+def get_unread_counts(user_id):
+    """返回 {发送者 id: 未读条数}，只统计别人发给我的私聊消息。"""
+    rows = (
+        db.session.query(Message.sender_id, func.count(Message.id))
+        .filter(Message.receiver_id == user_id, Message.read_at.is_(None))
+        .group_by(Message.sender_id)
+        .all()
+    )
+    return {sender_id: count for sender_id, count in rows}
+
+
+def mark_private_messages_read(receiver_id, sender_id):
+    """把 sender_id 发给 receiver_id 的未读私聊全部标记为已读，返回标记条数。"""
+    updated = (
+        Message.query
+        .filter(
+            Message.receiver_id == receiver_id,
+            Message.sender_id == sender_id,
+            Message.read_at.is_(None),
+        )
+        .update({"read_at": datetime.now()}, synchronize_session=False)
+    )
+    db.session.commit()
+    return updated
