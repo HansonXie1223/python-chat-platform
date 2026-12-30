@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}公共聊天室 - 聊天平台{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card shadow-sm chat-card">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h5 mb-0">公共聊天室</h1>
+                    <small class="text-muted">所有人都能看到这里的消息</small>
+                </div>
+                <span class="badge chat-badge">公屏</span>
+            </div>
+
+            <div id="publicMessages" class="chat-window" aria-live="polite">
+                {% for message in messages %}
+                    <div class="message-item" data-message-id="{{ message.id }}">
+                        <div class="message-head">
+                            <strong>{{ message.sender.username }}</strong>
+                            <time>{{ message.timestamp.strftime("%Y-%m-%d %H:%M:%S") }}</time>
+                        </div>
+                        {% if message.file %}
+                            <div class="file-box">
+                                <span class="file-icon">📎</span>
+                                <a
+                                    href="{{ url_for('download_file', file_id=message.file.id) }}"
+                                    download="{{ message.file.original_name }}"
+                                >{{ message.file.original_name }}</a>
+                                <span class="file-size">{{ message.file.size|filesize }}</span>
+                            </div>
+                        {% endif %}
+                        {% if message.content %}
+                            <div class="message-content">{{ message.content }}</div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    <div class="empty-hint">还没有公屏消息，登录后来说点什么吧。</div>
+                {% endfor %}
+            </div>
+
+            <div class="card-footer bg-white">
+                {% if current_user.is_authenticated %}
+                    <form id="publicMessageForm" class="input-group">
+                        <input
+                            id="publicMessageInput"
+                            class="form-control"
+                            type="text"
+                            maxlength="2000"
+                            autocomplete="off"
+                            placeholder="输入公屏消息，按回车发送……"
+                            aria-label="公屏消息"
+                        >
+                        <button class="btn btn-primary" type="submit">发送</button>
+                        <button class="btn btn-outline-secondary" type="button" id="publicFileButton">📎 文件</button>
+                    </form>
+                    <input type="file" id="publicFileInput" class="d-none">
+                {% else %}
+                    <div class="login-prompt">
+                        你现在可以查看公屏消息。想发言或私聊？
+                        <a href="{{ url_for('login') }}">登录</a>
+                        或
+                        <a href="{{ url_for('register') }}">注册</a>。
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        {% if current_user.is_authenticated %}
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-white d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                        <h2 class="h6 mb-0">用户列表</h2>
+                        <small class="text-muted">点击“私聊”即可直接聊天，不需要加好友</small>
+                    </div>
+                    <button
+                        type="button"
+                        id="refreshUsersButton"
+                        class="btn btn-sm btn-outline-secondary flex-shrink-0"
+                    >刷新</button>
+                </div>
+                <div id="userList" class="list-group list-group-flush user-list">
+                    {% for user in users %}
+                        <div class="list-group-item user-row" data-user-id="{{ user.id }}">
+                            <span class="status-dot {{ 'online' if user.id in online_ids else 'offline' }}"></span>
+                            <span class="user-name">{{ user.username }}</span>
+                            <span class="status-text {{ 'text-success' if user.id in online_ids else 'text-muted' }}">
+                                {{ '在线' if user.id in online_ids else '离线' }}
+                            </span>
+                            <button
+                                type="button"
+                                class="btn btn-sm btn-outline-primary ms-auto private-chat-btn"
+                                data-user-id="{{ user.id }}"
+                                data-username="{{ user.username }}"
+                            >私聊</button>
+                        </div>
+                    {% else %}
+                        <div class="list-group-item text-muted">还没有其他注册用户。</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h2 class="h6">使用小提示</h2>
+                    <ul class="small text-muted mb-0 ps-3">
+                        <li>公屏消息所有访问者都能看到。</li>
+                        <li>私聊只有你和对方能看到，刷新页面后仍可查看历史记录。</li>
+                        <li>单个文件最大 16 MB。</li>
+                    </ul>
+                </div>
+            </div>
+        {% else %}
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h2 class="h6">登录后可以做什么？</h2>
+                    <ul class="small text-muted ps-3">
+                        <li>在公屏发送消息和分享文件。</li>
+                        <li>选择任意注册用户进行私聊。</li>
+                        <li>下载其他用户分享的文件。</li>
+                        <li>勾选“记住我”后，7 天内自动保持登录。</li>
+                    </ul>
+                    <div class="d-grid gap-2">
+                        <a class="btn btn-primary" href="{{ url_for('login') }}">登录</a>
+                        <a class="btn btn-outline-primary" href="{{ url_for('register') }}">注册新账号</a>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if current_user.is_authenticated %}
+<div class="modal fade" id="privateChatModal" tabindex="-1" aria-labelledby="privateChatTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title fs-5" id="privateChatTitle">
+                    与 <span id="privatePeerName"></span> 私聊
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
+            </div>
+            <div class="modal-body">
+                <div id="privateMessages" class="chat-window private-window" aria-live="polite">
+                    <div class="empty-hint">正在加载历史消息……</div>
+                </div>
+
+                <form id="privateMessageForm" class="input-group mt-3">
+                    <input
+                        id="privateMessageInput"
+                        class="form-control"
+                        type="text"
+                        maxlength="2000"
+                        autocomplete="off"
+                        placeholder="输入私聊消息，按回车发送……"
+                        aria-label="私聊消息"
+                    >
+                    <button class="btn btn-primary" type="submit">发送</button>
+                    <button class="btn btn-outline-secondary" type="button" id="privateFileButton">📎 文件</button>
+                </form>
+                <input type="file" id="privateFileInput" class="d-none">
+                <div class="form-text mt-2">只有你和对方可以看到这段对话。</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+    window.CURRENT_USER_ID = {% if current_user.is_authenticated %}{{ current_user.id }}{% else %}null{% endif %};
+</script>
+<script src="{{ url_for('static', filename='vendor/socket.io.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/chat.js') }}"></script>
+{% endblock %}

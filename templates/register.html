@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}注册 - 聊天平台{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-1">创建账号</h1>
+                <p class="text-muted small mb-4">账号信息只保存在你自己电脑上的 SQLite 数据库中。</p>
+
+                {% if error %}
+                    <div class="alert alert-danger" role="alert">{{ error }}</div>
+                {% endif %}
+
+                <form method="post">
+                    <div class="mb-3">
+                        <label for="username" class="form-label">用户名</label>
+                        <input
+                            type="text"
+                            class="form-control"
+                            id="username"
+                            name="username"
+                            value="{{ username }}"
+                            maxlength="20"
+                            autocomplete="username"
+                            required
+                            autofocus
+                        >
+                        <div class="form-text">3～20 位，可用中文、字母、数字和下划线。</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">密码</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="password"
+                            name="password"
+                            minlength="6"
+                            maxlength="128"
+                            autocomplete="new-password"
+                            required
+                        >
+                        <div class="form-text">至少 6 位。</div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirm_password" class="form-label">确认密码</label>
+                        <input
+                            type="password"
+                            class="form-control"
+                            id="confirm_password"
+                            name="confirm_password"
+                            minlength="6"
+                            maxlength="128"
+                            autocomplete="new-password"
+                            required
+                        >
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">注册并登录</button>
+                </form>
+
+                <p class="text-center text-muted small mt-4 mb-0">
+                    已经有账号？<a href="{{ url_for('login') }}">去登录</a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

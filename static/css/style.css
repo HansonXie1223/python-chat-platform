@@ -1,0 +1,215 @@
+:root {
+    --page-bg: #f3f5f9;
+    --chat-bg: #f8f9fc;
+    --line-color: #e5e8ef;
+    --soft-blue: #eaf2ff;
+}
+
+body {
+    min-height: 100vh;
+    background-color: var(--page-bg);
+    color: #20242d;
+}
+
+.chat-badge {
+    color: #000;
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+}
+
+@media (prefers-color-scheme: dark) {
+    /* 浏览器/手机开启深色模式时，小标签也使用浅色文字和深色底。 */
+    .chat-badge {
+        color: #f8f9fa;
+        background-color: #343a40;
+        border-color: #6c757d;
+    }
+}
+
+main {
+    max-width: 1200px;
+}
+
+.card {
+    border: 1px solid var(--line-color);
+    border-radius: 0.9rem;
+}
+
+.chat-card {
+    overflow: hidden;
+}
+
+.chat-window {
+    height: 520px;
+    padding: 1rem;
+    overflow-y: auto;
+    background-color: var(--chat-bg);
+    border-top: 1px solid var(--line-color);
+    border-bottom: 1px solid var(--line-color);
+    scroll-behavior: smooth;
+}
+
+.private-window {
+    height: 360px;
+    border: 1px solid var(--line-color);
+    border-radius: 0.65rem;
+}
+
+.message-item {
+    width: fit-content;
+    max-width: 92%;
+    margin-bottom: 0.75rem;
+    padding: 0.65rem 0.85rem;
+    background-color: #fff;
+    border: 1px solid #edf0f5;
+    border-radius: 0.8rem;
+    box-shadow: 0 1px 3px rgba(24, 39, 75, 0.06);
+}
+
+.message-outgoing {
+    margin-right: 0;
+    margin-left: auto;
+    background-color: var(--soft-blue);
+    border-color: #d4e4ff;
+    border-bottom-right-radius: 0.2rem;
+}
+
+.message-incoming {
+    margin-right: auto;
+    margin-left: 0;
+    border-bottom-left-radius: 0.2rem;
+}
+
+.message-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    margin-bottom: 0.25rem;
+    font-size: 0.82rem;
+}
+
+.message-head strong {
+    color: #1657a6;
+}
+
+.message-head time {
+    color: #8a92a3;
+    font-size: 0.72rem;
+}
+
+.message-content {
+    line-height: 1.55;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.file-box {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.2rem 0 0.35rem;
+    padding: 0.45rem 0.6rem;
+    background-color: #f5f7fb;
+    border: 1px solid #e5e9f1;
+    border-radius: 0.5rem;
+    font-size: 0.9rem;
+}
+
+.file-box a {
+    color: #0d5cc7;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.file-size {
+    color: #7b8496;
+    font-size: 0.75rem;
+}
+
+.empty-hint {
+    padding: 2.5rem 1rem;
+    color: #8a92a3;
+    text-align: center;
+}
+
+.user-list {
+    max-height: 430px;
+    overflow-y: auto;
+}
+
+.user-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+}
+
+.user-name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.status-text {
+    font-size: 0.75rem;
+}
+
+.status-dot {
+    flex: 0 0 auto;
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+}
+
+.status-dot.online {
+    background-color: #2f9e55;
+    box-shadow: 0 0 0 3px rgba(47, 158, 85, 0.14);
+}
+
+.status-dot.offline {
+    background-color: #b9c0cc;
+}
+
+.private-chat-btn {
+    flex: 0 0 auto;
+}
+
+.login-prompt {
+    color: #5f6878;
+    font-size: 0.9rem;
+    text-align: center;
+}
+
+.modal-content {
+    border: 0;
+    border-radius: 0.9rem;
+}
+
+.modal-header {
+    border-bottom-color: var(--line-color);
+}
+
+.btn {
+    border-radius: 0.55rem;
+}
+
+.form-control {
+    border-radius: 0.55rem;
+}
+
+@media (max-width: 767.98px) {
+    .chat-window {
+        height: 430px;
+    }
+
+    .private-window {
+        height: 300px;
+    }
+
+    .message-item {
+        max-width: 97%;
+    }
+}
